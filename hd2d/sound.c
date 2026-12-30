@@ -3,9 +3,10 @@
 #include "hd2d/hd2d.h"
 #include "hd2d/settings.h"
 #include "hd2d/sound.h"
+#include "hd2d/nature.h"
 #include "src/variables.h"
 
-typedef struct Place { float echo, size, wind, birds, crickets, water, deep; } Place;
+typedef struct Place { float echo, size, wind, birds, crickets, water, deep, rain; } Place;
 static Place g_to, g_now;
 
 void Hd2dSound_Frame(void) {
@@ -41,6 +42,13 @@ void Hd2dSound_Frame(void) {
     }
     if (BYTE(overworld_screen_index) == 0 && !(save_ow_event_info[0x80] & 0x40)) p.birds = p.crickets = 0, p.wind = 0.3f;  // the fog swallows everything
   }
+  const bool outside = !player_is_indoors && Hd2d_IsOn(0) && Hd2d_IsOn(2);
+  if (outside) {
+    const float falls_down = Hd2dNature_Rain(), wind = Hd2dNature_Wind() * 0.8f;
+    p.rain = falls_down, p.wind = p.wind > wind ? p.wind : wind;
+    p.birds *= falls_down > 0.1f ? 0 : Hd2dNature_Warm(), p.crickets *= falls_down > 0.1f ? 0 : Hd2dNature_Warm();
+  }
+  if (Hd2dNature_Thunder() && outside && !sound_effect_1) sound_effect_1 = 54;
   g_to = p;
 }
 
@@ -128,6 +136,7 @@ void Hd2dSound_Mix(int16 *out, int samples, int freq, const int16 *effects) {
       w[0] += (noise - w[0]) * open, w[1] += (w[0] - w[1]) * open, w[2] += (w[1] - w[2]) * 0.0025f;
       q[0] += (noise - q[0]) * 0.22f, q[1] += (q[0] - q[1]) * 0.03f;
       float v = (w[1] - w[2]) * g_now.wind * (0.35f + 0.65f * gust) * 7200 + (q[0] - q[1]) * g_now.water * 1500 * (0.85f + 0.15f * sinf(second * (side ? 1.3f : 1.1f)));
+      if (g_now.rain > 0.001f) v += (noise * 0.16f + (q[0] - q[1]) * 0.9f) * g_now.rain * 1150;
       v += bird * (side ? g_bird.left : 1 - g_bird.left) * 1.4f + cricket * (side ? 0.75f : 1.0f) + deep;
       const float ring = g_now.echo > 0.001f || echo_left > 0 ? Echo(side, effects[from * 2 + side], g_now.size, scale) * g_now.echo * 0.16f : 0;
       const float sum = out[i * 2 + side] + v + ring;

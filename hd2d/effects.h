@@ -607,6 +607,7 @@ private:
   }
 
   void Fireflies(int count) {
+    if (nature_.season[3] > 0.5f) return;
     const Tint core{ 1.0f * glow_, 0.95f * glow_, 0.35f * glow_ }, ring{ 0.55f, 0.75f, 0.08f };
     for (int i = 0; i < count; i++) {
       float x, y;
@@ -619,7 +620,9 @@ private:
     }
   }
 
-  void Leaves(int count) {
+  void Leaves(int count, int look = 0) {  // look 1: of autumn, 2: petals
+    if (!look && nature_.season[3] > 0.5f) return;
+    const float drift = look ? 26 * nature_.wind : 0;
     const Tint tints[4] = { { 0.10f, 0.36f, 0.07f }, { 0.24f, 0.50f, 0.09f }, { 0.55f, 0.40f, 0.06f }, { 0.50f, 0.20f, 0.05f } };
     for (int i = 0; i < count; i++) {
       const float kFall = 7.5f, kRest = 3, period = kFall + kRest + 3 * Noise(i, 31), t = time_ / period + Noise(i, 32);
@@ -629,11 +632,13 @@ private:
       float x, y;
       Place(i + 500, turn, &x, &y);
       const float own = 6.28f * Noise(i, turn + 33), left = (1 - fall) * kFall;
-      x += 11 * std::sin(left * 1.7f + own) - 9 * left;
+      x += 11 * std::sin(left * 1.7f + own) - (9 + drift) * left;
       const Vec3 p = Spot(x, y, 0.7f + 105 * (1 - fall) + (fall < 1 ? 2.5f * std::sin(left * 3.4f + own * 2) * std::min(left, 1.0f) : 0));
       const float a = Clear(x, y, p) * std::min(now, 1.0f) * std::min(kFall + kRest - now, 1.0f);
       Tint c = tints[(int)(Noise(i, turn + 34) * 4)];
-      if (mood_ == kHd2dMood_Village && i % 5 < 3) c = { 0.86f, 0.42f, 0.55f };  // from the pink trees
+      static const Tint kAutumn[4] = { { 0.72f, 0.20f, 0.03f }, { 0.80f, 0.42f, 0.04f }, { 0.52f, 0.09f, 0.03f }, { 0.62f, 0.34f, 0.08f } };
+      if (look == 1) c = kAutumn[(int)(Noise(i, turn + 34) * 4)];
+      else if (look == 2 || (mood_ == kHd2dMood_Village && i % 5 < 3)) c = { 0.86f, 0.42f, 0.55f };  // from the pink trees
       const int pose = fall < 1 ? (int)(left * 4 + own) & 3 : 0;
       if (pose == 2) c.r *= 1.5f, c.g *= 1.5f, c.b *= 1.5f;  // its light side
       if (pose == 0) Box(solid_, p, -2, 0, 2, 1, c, a), Box(solid_, p, -1, 1, 1, 2, c, a);
@@ -714,6 +719,7 @@ private:
   }
 
   void Butterflies(int count) {
+    if (nature_.season[3] > 0.5f || nature_.rain > 0.1f) return;
     static const char *const kLook[3][6] = { { "WW...WW", "WoW.WoW", ".WWBWW.", ".oWBWo.", "..W.W..", "......." }, { ".W...W.", ".oW.Wo.", "..WBW..", "..WBW..", "..W.W..", "......." }, { "...W...", "...Wo..", "..BWW..", "...BW..", "...W...", "......." } };
     static const Tint kWings[5] = { { 0.95f, 0.95f, 0.98f }, { 1.0f, 0.85f, 0.15f }, { 0.30f, 0.55f, 1.0f }, { 1.0f, 0.45f, 0.10f }, { 0.95f, 0.50f, 0.80f } };
     static const Tint kSpots[5] = { { 0.55f, 0.60f, 0.75f }, { 0.85f, 0.40f, 0.05f }, { 0.08f, 0.15f, 0.55f }, { 0.35f, 0.08f, 0.03f }, { 0.55f, 0.12f, 0.45f } };
@@ -736,6 +742,7 @@ private:
 
   // Dandelion seeds on the wind.
   void Seeds() {
+    if (nature_.season[3] > 0.5f || nature_.rain > 0.1f) return;
     for (int i = 0; i < 34; i++) {
       const float kLife = 11, t = time_ / kLife + Noise(i, 171);
       const uint32_t turn = (uint32_t)std::floor(t);
@@ -1199,6 +1206,7 @@ private:
 
   // They sit on the shore, jump into the water when Link comes close, and return when he is far away.
   void Frogs() {
+    if (nature_.season[3] > 0.5f) return;
     static const char *const kSits[2][6] = { { "..e...e..", ".GGGGGGG.", "GGGGGGGGG", "GDwwwwwDG", "DG.www.GD", "DD.....DD" }, { ".........", "..e...e..", ".GGGGGGG.", "GGGGGGGGG", "GDwwwwwDG", "DD.www.DD" } };
     static const char *const kLeaps[6] = { "......e..", "..GGGGGG.", ".GGGGGGGG", "DDGGwwww.", "D.D...G.G", "D........" };
     if (frogs_.empty() || frogs_of_ != home_[0] * 3 + home_[1]) {
@@ -1922,6 +1930,7 @@ if (Edge(px, py) < 10 || terrain_->TopAt(px, py, &top) || terrain_->TopAt(px, py
 
   // They stand in the air over the water, then dart to another place.
   void Dragonflies(int count) {
+    if (nature_.season[3] > 0.5f) return;
     static const char *const kLook[2][7] = {
       { "....W...W...", "....WW.WW...", ".....WWWW...", "tstststbbbHe", ".....WWWW...", "....WW.WW...", "....W...W..." },
       { "............", "...WW.WW....", "....WWWWW...", "tstststbbbHe", "....WWWWW...", "...WW.WW....", "............" } };
@@ -1966,6 +1975,9 @@ if (Edge(px, py) < 10 || terrain_->TopAt(px, py, &top) || terrain_->TopAt(px, py
     }
   }
 
+  struct Step { float x, y, at; };
+#include "hd2d/wildlife.h"
+
   Shader *dots_ = nullptr, *sheet_ = nullptr, *fine_ = nullptr;
   GLuint fine_tex_ = 0;
   Floats atlas_, fine_v_;
@@ -1978,7 +1990,6 @@ if (Edge(px, py) < 10 || terrain_->TopAt(px, py, &top) || terrain_->TopAt(px, py
   float home_[4] = {};  // the area he is in, rect_ is what is shown of the map
   float link_y_ = 0;  // his place on the map
   struct Fall { float x, y, at; };
-  struct Step { float x, y, at; };
   std::vector<Step> steps_;  // Link's footprints
   float step_x_ = 0, step_y_ = 0;
   bool left_foot_ = false;

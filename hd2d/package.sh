@@ -97,6 +97,7 @@ cp zelda3.ini "$files/"
 sed -e '/^## Before and after/,/^<\/details>/d' -e '/#before-and-after/d' -e '/<img src="docs/d' README.md >"$out/README.md"  # without the pictures of the game
 cp hd2d/README.md "$out/LIESMICH.md"  # the short German guide
 cp LICENSE.txt "$out/"
+cp third_party/livingworld/LICENSE "$out/LICENSE-LivingWorld.txt"
 cp recomplauncher.json "$out/"  # how RecompLauncher sets the game up and starts it
 cp "$work/SDL2-$sdl/LICENSE.txt" "$out/LICENSE-SDL.txt"
 

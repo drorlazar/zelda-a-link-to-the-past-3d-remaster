@@ -154,6 +154,7 @@ The filters are off by default. The "Before" pictures are the original 2D view w
 - Title screen, world map, story scenes and credits in the new look
 - Ambient sound: wind, water, birds, crickets, echo in caves and dungeons
 - Quick item switching, controller rumble, support for MSU-1 music
+- Seasons, changing weather and wild animals, if you turn them on
 - A tube television (CRT) with curved glass and glowing dots, and picture filters like those of classic emulators
 - Settings menu inside the game, in English and German
 - The story in [your language](#other-languages), taken from your own copy in that language
@@ -272,6 +273,14 @@ Under **Esc → Effects**. The menu shrinks to a small bar, so you see right awa
 | **Other weapons** | Bombs, rods, arrows, hammer, and what enemies shoot |
 | **Great spells** | The light, sparks and smoke of Bombos, Ether and Quake |
 
+Three more at the end of the list are off by default. They work outside in the light world:
+
+| Extra | Choices | What it does |
+| --- | --- | --- |
+| **Seasons** | Spring, Summer, Autumn, Winter, Changing | Colours the land: blossoms, autumn leaves, snow with footprints. *Changing* begins with the season outside your window, and each one lasts 25 minutes of play |
+| **Changing weather** | Calm, Lively | Clouds, rain, fog, and snow in winter, with their sounds. *Lively* changes more often and also has thunderstorms and blizzards |
+| **Wild animals** | on, off | Foxes, deer, hares, hedgehogs, squirrels, cats, dogs and many birds, at home where they belong. They keep away from Link and change nothing in the game |
+
 ## Picture filters
 
 Under **Esc → Picture filters**. The menu shrinks to a small bar at the edge that says what each filter does, so you see the change right away. They work in 3D and in 2D, are off by default, and can all be combined.
@@ -366,6 +375,7 @@ On Windows, use MSYS2 (UCRT64) with the packages `make`, `mingw-w64-ucrt-x86_64-
 ## Credits and license
 
 - [snesrev/zelda3](https://github.com/snesrev/zelda3): the reimplementation of the game that this mod is based on
+- [Living World](third_party/livingworld/LICENSE) by Lejiww, MIT license: the pictures of the wild animals and the rules of the weather
 - [LakeSnes](https://github.com/elzo-d/LakeSnes) by elzo_d: graphics and sound emulation
 
 The code is under the MIT license, see [LICENSE.txt](LICENSE.txt).

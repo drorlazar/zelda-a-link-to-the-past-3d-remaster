@@ -15,8 +15,14 @@
 #include "hd2d/drama.h"
 #include "hd2d/settings.h"
 #include "hd2d/hd2d.h"
+#include "hd2d/nature.h"
 #include "hd2d/notice.h"
 #include "hd2d/scene.h"
+#include "hd2d/wildlife_art.h"
+extern "C" {
+#include "src/config.h"
+#include "src/features.h"
+}
 #define HD2D_FILTERS_CODE
 #include "hd2d/filters.h"
 #include "hd2d/shaders.h"
@@ -378,7 +384,7 @@ private:
   void DrawGeometry(const Shader &sh);
   void DrawFront(const Shader &sh, const GLint *first, const GLsizei *count);
   void LookForLink(const Shader &sh);
-  void DrawRain(const Mat4 &vp, const Vec3 &at, float time, int rw, int rh);
+  void DrawRain(const Mat4 &vp, const Vec3 &at, float time, int rw, int rh, float much = 1, float wind = 0);
   void DrawMotes(const Mat4 &vp, const Vec3 &at, float time, int rh);
   void DrawSpray(const Hd2dScene &s, const Mat4 &vp, float time, int rw, int rh);
   GLuint PostEffects(int rw, int rh, float aspect, float link_z);
@@ -1542,9 +1548,9 @@ void Renderer::LookForLink(const Shader &sh) {
 
 // floating pollen
 // Every drop falls down to the ground at a place of its own and splashes there. On water it leaves a ring.
-void Renderer::DrawRain(const Mat4 &vp, const Vec3 &at, float time, int rw, int rh) {
-  const int kDrops = 1360;
-  const float kWide = 620, kLong = 580, kHigh = 170, kSpeed = 430, kSlant = 0.22f, kSplash = 0.16f;
+void Renderer::DrawRain(const Mat4 &vp, const Vec3 &at, float time, int rw, int rh, float much, float wind) {
+  const int kDrops = (int)(1360 * much);
+  const float kWide = 620, kLong = 580, kHigh = 170, kSpeed = 430, kSlant = wind ? 0.45f * wind : 0.22f, kSplash = 0.16f;
   const float px = std::max(std::round(rh / (2 * kTanHalfFov * kDistance)), 1.0f);  // like the pixels of the figures
   std::vector<float> out;
   auto noise = [](uint32_t a, uint32_t b) {
@@ -1938,6 +1944,15 @@ bool Renderer::Draw(GLuint flat_tex, int flat_w, int flat_h, GLuint target, int 
   Vec3 lc = at + Vec3{ 0, 0, -50 };
   day_ = s.indoors || s.nowhere ? DayLight{ { 1, 1, 1 }, 1, { kSunDir.x, kSunDir.y, kSunDir.z }, 1, 0 } : ClockRun(dt, s.story_night);
   if (s.indoors) ClockRun(dt, s.story_night);
+  static int was_in = -1;
+  const bool outside = effects_on_ && !s.indoors && !s.dark_world && !s.staged && !s.nowhere && !s.story_night && !s.rain && !in_land_ && s.mood != kHd2dMood_Desert;
+  const Nature &nature = NatureRun(dt, ClockHour(), outside, instant_ || s.white >= 1 || was_in != (int)s.indoors);
+  was_in = s.indoors;
+  const float evening = day_.evening;
+  if (nature.any) {
+    for (int k = 0; k < 3; k++) day_.tint[k] *= nature.light[k] * (1 + (g_config.features0 & kFeatures0_DimFlashes ? 0.2f : 0.9f) * nature.flash);
+    day_.colour *= nature.colour, day_.shadow *= 1 - 0.85f * std::min(std::max((nature.cloud - 0.6f) / 0.4f, 0.0f), 1.0f);
+  }
   if (Hd2d_Shows(kHd2dFx_Mood) && s.mood >= kHd2dMood_Palace && s.mood <= kHd2dMood_PalaceLast) {
     const auto look = Effects::Look(s.mood - kHd2dMood_Palace);
     day_.tint[0] = look.r, day_.tint[1] = look.g, day_.tint[2] = look.b;
@@ -2059,6 +2074,7 @@ bool Renderer::Draw(GLuint flat_tex, int flat_w, int flat_h, GLuint target, int 
   else wet_ = !s.rain ? std::max(wet_ - std::min(dt, 0.05f) / 40, 0.0f) : at_once ? 1.0f : std::min(wet_ + std::min(dt, 0.05f) / 6, 1.0f);
   scene_sh_->Set("uWet", wet_);
   scene_sh_->Set("uRain", s.rain ? 1.0f : 0.0f);
+  scene_sh_->Set("uSeason", nature.season), scene_sh_->Set("uSnow", nature.snow), scene_sh_->Set("uClouds", nature.cloud * (1 - 0.7f * nature.cloud * nature.cloud));
   scene_sh_->Set("uNight", Vec3{ s.night[0], s.night[1], s.night[2] });
   scene_sh_->Set("uCoverBehind", s.cover_behind ? 1.0f : 0.0f);
   const uint32_t fixed = Rgba(s.cover_fixed);
@@ -2091,11 +2107,13 @@ bool Renderer::Draw(GLuint flat_tex, int flat_w, int flat_h, GLuint target, int 
   }
   if (Hd2d_Shows(kHd2dFx_Water) && !s.nowhere) DrawMirror(vp, eye, fwd, time, rw, rh);
   if (s.rain) DrawRain(vp, at, time, rw, rh);
+  else if (nature.rain > 0.02f) DrawRain(vp, at, time, rw, rh, nature.rain, nature.wind);
   else if (filters_ && !s.dark && !s.nowhere) DrawMotes(vp, at, time, rh);
   if (s.falls) DrawSpray(s, vp, time, rw, rh);
   const Vec3 tint{ std::pow(day_.tint[0], 2.2f), std::pow(day_.tint[1], 2.2f), std::pow(day_.tint[2], 2.2f) };
-  effects_.SetTint(tint);
+  effects_.SetTint(tint), effects_.SetNature(nature, evening);
   if (effects_on_ && !s.nowhere) effects_.Draw(s, terrain_, vp, at, time, dt, rw, rh, filters_, shown);
+  if (!s.nowhere && !in_land_) effects_.DrawNature(s, terrain_, vp, at, time, dt, rw, rh, shown);
   if (effects_on_) effects_.DrawSparks(terrain_, vp, time, std::min(dt, 0.05f), rw, rh, filters_);
   DrawSmoke(vp, eye, fwd, ground, time, rw, rh);
   glDisable(GL_BLEND), glDepthMask(GL_TRUE), glDisable(GL_DEPTH_TEST);

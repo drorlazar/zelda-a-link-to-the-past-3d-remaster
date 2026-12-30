@@ -111,6 +111,7 @@ uniform float uGloom;  // the woods under the spell: cold and dim, less so aroun
 uniform float uMeadow;  // the wet meadows: waves of wind in the grass, moss on the old stones
 uniform float uAir, uGust;  // 1 the heat of the desert, -1 the dull light of the swamp; how strong the wind is
 uniform float uRealm, uRealmMix;  // the dark world: 1 skeleton forest, 2 village of outcasts, 3 pyramid, 4 swamp of evil, 5 ice lake, 6 the rest
+uniform vec4 uSeason; uniform float uSnow, uClouds;  // spring, summer, autumn, winter; snow that lies; shadows of clouds
 uniform float uPeak, uFlash;  // Death Mountain: 1 shadows of clouds, -1 its dark twin; lightning far away
 uniform float uDark;  // dark rooms, uDark 2: with the lamp
 // What shines in the scene: place and reach, heights in pixels of the map. uLampAt: where its cells in uLampSeen begin on the map.
@@ -375,6 +376,40 @@ void main() {
   }
   bool lamplit = uDark > 1.5;   // no sun gets in here
   if (lamplit && alpha < 1.0 && uLinkAt.z + uLinkAt.y - 8.0 < world.z && away < 0.5) discard;  // nothing dims Link
+  if (dot(uSeason, vec4(1)) > 0.0 && (mat < 0.14 || (mat > 0.9 && mat < 1.3) || mat > 2.3) && mat < 2.5) {
+    vec2 q = vec2(world.x, world.z - world.y / 1.22) + 0.01;
+    q = floor(q);
+    vec3 raw = t.rgb;
+    float grey = dot(raw, vec3(0.30, 0.59, 0.11)), wide = noise(q / 38.0), fine = noise(q / 9.0), dust = hash(floor(q));
+    float leaf = smoothstep(0.03, 0.10, raw.g - raw.b) * smoothstep(-0.03, 0.04, raw.g - raw.r);  // what is green
+    bool lawn = mat < 0.01 && n.y > 0.9;
+    bool blade = mat > 1.2 && mat < 1.3;
+    float tree = mat > 0.9 && !blade ? 1.0 : 0.0;
+    vec3 fall = mix(mix(vec3(1.62, 1.12, 0.30), vec3(1.55, 0.62, 0.20), smoothstep(0.30, 0.70, wide)), blade ? mix(vec3(1.42, 1.06, 0.40), vec3(1.34, 0.86, 0.32), wide) : vec3(1.18, 1.06, 0.52), 1.0 - tree) * (grey * 1.12 + 0.02);
+    t.rgb = mix(t.rgb, min(fall, vec3(1)), uSeason.z * leaf * mix(0.62 + 0.25 * wide, 0.92, tree));
+    t.rgb = mix(t.rgb, raw * vec3(1.05, 1.04, 0.90), uSeason.x * leaf);
+    t.rgb = mix(t.rgb, raw * vec3(1.10, 1.04, 0.84), uSeason.y * leaf);
+    vec2 patch_at = floor(q / 2.0);
+    if (lawn && leaf > 0.9) {  // flowers in spring, fallen leaves in autumn
+      float one = hash(patch_at + 3.0), kind = hash(patch_at + 11.0);
+      if (uSeason.x > 0.5 && one > 0.998 - 0.045 * smoothstep(0.58, 0.72, wide) * smoothstep(0.45, 0.6, fine)) t.rgb = kind < 0.4 ? vec3(0.97, 0.72, 0.84) : kind < 0.75 ? vec3(0.98, 0.97, 0.92) : vec3(0.98, 0.86, 0.35);
+      if (uSeason.z > 0.5 && one > 0.997 - 0.06 * smoothstep(0.52, 0.72, wide)) t.rgb = kind < 0.45 ? vec3(0.78, 0.40, 0.12) : kind < 0.8 ? vec3(0.66, 0.24, 0.10) : vec3(0.86, 0.62, 0.20);
+    }
+    t.rgb = mix(t.rgb, mix(vec3(grey), raw, 0.35) * vec3(0.94, 1.0, 1.04), uSeason.w * leaf * 0.85);
+    if (uSnow > 0.01) {
+      float water = smoothstep(0.03, 0.09, raw.b - raw.r) * smoothstep(-0.06, 0.02, raw.b - raw.g);
+      float up = lawn ? 1.0 : blade ? 0.35 + 0.45 * smoothstep(0.16, 0.42, grey) : tree > 0.5 ? (0.25 + 0.75 * smoothstep(0.1, 0.7, n.y)) * smoothstep(0.10, 0.30, grey) : smoothstep(0.80, 0.95, n.y);
+      float bed = 0.46 * wide + 0.34 * fine + 0.20 * dust, lies = smoothstep(1.0 - uSnow, 1.24 - uSnow, bed + (leaf > 0.5 ? 0.20 : 0.04));
+      lies = floor(lies * 4.0 + 0.5) / 4.0;
+      vec3 white = mix(vec3(0.42, 0.53, 0.72), vec3(0.80, 0.86, 0.94), smoothstep(0.08, 0.50, grey)) + 0.05 * (wide - 0.5);
+      t.rgb = mix(t.rgb, white, up * lies * (1.0 - water) * smoothstep(0.05, 0.20, grey) * (leaf > 0.5 || !lawn ? 0.94 : 0.72));
+    }
+  }
+  if (uClouds > 0.01 && uPeak == 0.0) {
+    vec2 q = floor(vec2(world.x, world.z - world.y / 1.22) + 0.01) + vec2(-uTime * 11.0, -uTime * 3.5);
+    float cloud = 0.65 * noise(q / vec2(130.0, 92.0)) + 0.35 * noise(q / 40.0);
+    t.rgb *= 1.0 - uClouds * vec3(0.34, 0.30, 0.22) * smoothstep(0.48, 0.66, cloud);
+  }
   if (uRain > 0.5) t.rgb = min(t.rgb * (uCoverMix < 0.9 ? vec3(0.76, 0.83, 0.90) : vec3(1.20, 1.28, 1.36)), vec3(1));  // dull light, and lightning
   else if (uCoverMix != 0.0 && !(lid && uCoverMix > 0.0) && (uCoverFigures > 0.5 || mat < 1.5 || mat > 2.1)) {
     // Mixed like the console does it, over the place of the drawing. So it lies on trees as well.

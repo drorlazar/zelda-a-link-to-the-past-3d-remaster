@@ -6,6 +6,7 @@
 #include <SDL.h>
 #include "hd2d/clock.h"
 #include "hd2d/hd2d.h"
+#include "hd2d/nature.h"
 #include "hd2d/language.h"
 #include "hd2d/notice.h"
 #include "hd2d/settings.h"
@@ -56,10 +57,11 @@ const char *const kPictureHelp[kPictureRows][2] = {
   { "WENIGER IST GR\\BER, ABER SCHNELLER", "LESS IS COARSER BUT FASTER" }, { "SCHALTET ALLE FILTER AUS", "TURNS ALL FILTERS OFF" }, { "ZU DEN EINSTELLUNGEN", "TO THE SETTINGS" },
 };
 // All of the effects, and then each part of them in the order of kHd2dFx_...
-enum EffectRow { kAll, kPart, kEffectsReset = kPart + kHd2dFx_Count, kEffectsBack, kEffectRows };
+enum EffectRow { kAll, kPart, kNature = kPart + kHd2dFx_Count, kEffectsReset = kNature + 3, kEffectsBack, kEffectRows };  // kNature: see Hd2dNature_Set
 const char *const kEffectNames[kEffectRows][2] = {
   { "ALLE EFFEKTE", "ALL EFFECTS" }, { "LICHTER UND FEUER", "LIGHTS AND FIRE" }, { "LICHTSTIMMUNG", "MOOD OF THE LIGHT" }, { "LICHTSTRAHLEN", "BEAMS OF LIGHT" }, { "NEBEL UND WOLKEN", "FOG AND CLOUDS" }, { "WETTER UND WIND", "WEATHER AND WIND" },
   { "SPIEGELUNG UND PF]TZEN", "REFLECTIONS AND PUDDLES" }, { "TIERE", "ANIMALS" }, { "BL[TTER UND FUNKEN", "LEAVES AND SPARKS" }, { "RAUCH UND KLEINIGKEITEN", "SMOKE AND SMALL THINGS" }, { "SCHWERT", "SWORD" }, { "ANDERE WAFFEN", "OTHER WEAPONS" }, { "GROSSE ZAUBER", "GREAT SPELLS" },
+  { "JAHRESZEITEN", "SEASONS" }, { "WECHSELNDES WETTER", "CHANGING WEATHER" }, { "WILDTIERE", "WILD ANIMALS" },
   { "ALLE TEILE EINSCHALTEN", "TURN ALL PARTS ON" }, { "ZUR]CK", "BACK" },
 };
 const char *const kEffectHelp[kEffectRows][2] = {
@@ -67,9 +69,13 @@ const char *const kEffectHelp[kEffectRows][2] = {
   { "OHNE: DER NEBEL DES ORIGINALS", "WITHOUT: THE FOG OF THE ORIGINAL" }, { "SCHNEE, SANDSTURM, BLITZE", "SNOW, SANDSTORM, LIGHTNING" }, { "IM WASSER, UND NACH DEM REGEN", "IN THE WATER, AND AFTER THE RAIN" },
   { "V\\GEL, FR\\SCHE, SCHMETTERLINGE", "BIRDS, FROGS, BUTTERFLIES" }, { "BL[TTER, SAMEN, STAUB, GLITZERN", "LEAVES, SEEDS, DUST, GLITTER" }, { "SCHORNSTEINE, BLASEN, SEEROSEN", "CHIMNEYS, BUBBLES, WATER LILIES" },
   { "SPUR, AUFLADEN, WIRBEL, FUNKEN", "TRAIL, CHARGE, SPIN, SPARKS" }, { "BOMBEN, ST[BE, PFEILE, GEGNER", "BOMBS, RODS, ARROWS, ENEMIES" }, { "BOMBOS, ETHER, BEBEN", "BOMBOS, ETHER, QUAKE" },
+  { "NUR IN DER LICHTWELT", "ONLY IN THE LIGHT WORLD" }, { "REGEN, GEWITTER, NEBEL, SCHNEE", "RAIN, THUNDER, FOG, SNOW" }, { "F]CHSE, REHE, HASEN, V\\GEL", "FOXES, DEER, HARES, BIRDS" },
   { "ALLES WIE AM ANFANG", "EVERYTHING AS AT THE START" }, { "ZU DEN EINSTELLUNGEN", "TO THE SETTINGS" },
 };
 const char *const kEffectKeys[kHd2dFx_Count] = { "fx_lamps", "fx_mood", "fx_beams", "fx_fog", "fx_weather", "fx_water", "fx_animals", "fx_drift", "fx_details", "fx_sword", "fx_weapons", "fx_magic" };  // in the file
+const char *const kNatureKeys[3] = { "seasons", "weather", "wild_animals" };
+const int kNatureChoices[3] = { 6, 3, 2 };
+const char *const kSeasonNames[6][2] = { { "AUS", "OFF" }, { "FR]HLING", "SPRING" }, { "SOMMER", "SUMMER" }, { "HERBST", "AUTUMN" }, { "WINTER", "WINTER" }, { "WECHSELND", "CHANGING" } };
 const char *const kRefineNames[] = { nullptr, "INTERPOLATION", "BILINEAR", "2XSAI", "SUPER EAGLE", "SUPER 2XSAI", "HQ2X", "HQ3X", "HQ4X" };
 const char *const kTvNames[][2] = { { nullptr, nullptr }, { "COMPOSITE", "COMPOSITE" }, { "S-VIDEO", "S-VIDEO" }, { "RGB", "RGB" }, { "MONOCHROM", "MONOCHROME" } };
 const char *const kControls[13][2] = {
@@ -134,6 +140,7 @@ void Change(int row, int by) {  // by 0: the main button
     p = Hd2dPrefs{ 1, 1, 1, 1, 1, 1, full, 128, german, 100, 0, 0, 0, 0, {}, 0, 0, 0, 0, game };
     if (!music) SwitchMusic();
     SetPicture(0, true), SetPicture(1, false), SetPicture(2, true), SetPicture(3, false), hd2d::ClockSet(true), ApplyItems(), ResetControlKeys();
+    for (int i = 0; i < 3; i++) Hd2dNature_Set(i, 0);
     break;
   }
   case kBack: if (!by) g_open = false; return;
@@ -160,15 +167,20 @@ void ChangePicture(int row, int by) {
 void ChangeEffects(int row, int by) {
   int &off = g_hd2d_prefs.effects_off;
   if (row == kAll) Hd2d_Switch(2);
-  else if (row < kEffectsReset) { if (!Hd2d_IsOn(2)) return; off ^= 1 << (row - kPart); }
+  else if (row < kEffectsReset && !Hd2d_IsOn(2)) return;
+  else if (row < kNature) off ^= 1 << (row - kPart);
+  else if (row < kEffectsReset) { const int what = row - kNature, n = kNatureChoices[what]; Hd2dNature_Set(what, (Hd2dNature_Get(what) + (by < 0 ? n - 1 : 1)) % n); }
   else if (by) return;
-  else if (row == kEffectsReset) off = 0, SetPicture(2, true);
+  else if (row == kEffectsReset) { off = 0, SetPicture(2, true); for (int i = 0; i < 3; i++) Hd2dNature_Set(i, 0); }
   else { g_page = 0, g_row = kEffects; return; }
   Hd2dSettings_Save();
 }
 void EffectValue(int row, char *to, size_t size) {
   to[0] = 0;
-  if (row < kEffectsReset) snprintf(to, size, "%s", row != kAll && !Hd2d_IsOn(2) ? "-" : row == kAll ? Hd2d_IsOn(2) ? T("AN", "ON") : T("AUS", "OFF") : Hd2d_Shows(row - kPart) ? T("AN", "ON") : T("AUS", "OFF"));
+  if (row >= kNature && row < kEffectsReset && Hd2d_IsOn(2)) {
+    const int v = Hd2dNature_Get(row - kNature);
+    snprintf(to, size, "%s", row == kNature ? kSeasonNames[v][g_hd2d_prefs.german ? 0 : 1] : !v ? T("AUS", "OFF") : row == kNature + 2 ? T("AN", "ON") : v == 1 ? T("RUHIG", "CALM") : T("LEBHAFT", "LIVELY"));
+  } else if (row < kEffectsReset) snprintf(to, size, "%s", row != kAll && !Hd2d_IsOn(2) ? "-" : row == kAll ? Hd2d_IsOn(2) ? T("AN", "ON") : T("AUS", "OFF") : Hd2d_Shows(row - kPart) ? T("AN", "ON") : T("AUS", "OFF"));
 }
 void PictureValue(int row, char *to, size_t size) {
   const Hd2dPrefs &p = g_hd2d_prefs;
@@ -264,6 +276,7 @@ extern "C" void Hd2dSettings_Load(void) {
       if (!strcmp(name, "filters")) SetPicture(1, v != 0);
       if (!strcmp(name, "effects")) SetPicture(2, v != 0);
       for (int i = 0; i < kHd2dFx_Count; i++) if (!strcmp(name, kEffectKeys[i])) p.effects_off = (p.effects_off & ~(1 << i)) | (v == 0) << i;
+      for (int i = 0; i < 3; i++) if (!strcmp(name, kNatureKeys[i])) Hd2dNature_Set(i, std::min(std::max(v, 0), kNatureChoices[i] - 1));
       if (!strcmp(name, "fps")) SetPicture(3, v != 0);
       int k;
       if (sscanf(name, "key%d", &k) == 1 && k >= 0 && k < 12) SetControlKey(k, v);
@@ -287,6 +300,7 @@ extern "C" void Hd2dSettings_Save(void) {
   fprintf(f, "refine %d\ntv %d\nscan %d\ngrey %d\ntube %d\ntube_old %d\ntube_fine %d\n", p.refine, p.tv, p.scan, p.grey, p.tube, p.tube_old, p.tube_fine);
   fprintf(f, "angle %d\n", kHd2dAngle_Usual + p.angle);
   for (int i = 0; i < kHd2dFx_Count; i++) if (p.effects_off >> i & 1) fprintf(f, "%s 0\n", kEffectKeys[i]);
+  for (int i = 0; i < 3; i++) fprintf(f, "%s %d\n", kNatureKeys[i], Hd2dNature_Get(i));
   if (p.game_language >= 0) fprintf(f, "game_language %d\n", p.game_language);
   for (int i = 0; i < 5; i++) fprintf(f, "tune%d %d\n", i, p.tune[i]);
   for (int i = 0; i < 12; i++) if (ControlKeyChanged(i)) fprintf(f, "key%d %d\n", i, GetControlKey(i));

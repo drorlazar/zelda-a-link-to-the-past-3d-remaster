@@ -27,6 +27,7 @@ extern int16 g_dsp_effects[534 * 2];
 #include "hd2d/hd2d.h"
 #include "hd2d/scene.h"
 #include "hd2d/stage.h"
+#include "hd2d/nature.h"
 #include "src/config.h"
 #include <stdlib.h>
 #include <string.h>
@@ -1110,6 +1111,10 @@ int Hd2dDev_Main(int argc, char **argv) {
   }
   if (!strcmp(mode, "shot") && argc == 7 && getenv("FILTERS")) Hd2d_ToggleFilters();
   if (getenv("NOEFFECTS")) Hd2d_ToggleEffects();
+  // SEASON 1 to 5, WEATHER 1, 2 or 10 + the one of kLooks in nature.cpp, WILD 1
+  if (getenv("SEASON")) Hd2dNature_Set(0, atoi(getenv("SEASON")));
+  if (getenv("WEATHER")) Hd2dNature_Set(1, atoi(getenv("WEATHER")));
+  if (getenv("WILD")) Hd2dNature_Set(2, atoi(getenv("WILD")));
   if (getenv("EFFECTS_OFF")) g_hd2d_prefs.effects_off = strtol(getenv("EFFECTS_OFF"), NULL, 16);  // a bit for each part, see hd2d.h
   // The filters of the emulators: REFINE 1 to 8, TV 1 to 4, SCAN 1 to 3, GREY 1, TUBE 1 to 3, OLD: 4:3, FINE: weaker. FLAT: the original view
   if (getenv("REFINE")) g_hd2d_prefs.refine = atoi(getenv("REFINE"));

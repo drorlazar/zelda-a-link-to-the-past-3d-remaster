@@ -20,6 +20,8 @@ Das ist eine inoffizielle Fan-Mod auf Basis von [snesrev/zelda3](https://github.
 | Umschalt+F1…F10, F1…F10 | Spielstand sichern, laden |
 | H, M, E, F | 3D, Leuchten und Tiefe, Effekte, Bildrate |
 
+**Jahreszeiten, Wetter und Wildtiere:** am Ende von **Esc → Effekte**, am Anfang aus. Sie gelten draußen in der Lichtwelt und ändern nichts am Spiel.
+
 **Bildfilter:** unter **Esc → Bildfilter** gibt es Glättung (2xSaI, Super Eagle, HQ2X bis HQ4X …), eine Röhre (CRT) mit gewölbtem Glas und Punktmuster, TV-Signal, Scanlines und Graustufen, in 3D und 2D. Bei der Röhre lassen sich Wölbung, Format (ganzes Bild oder 4:3) und Punktmuster (kräftig oder fein) wählen. Wie im Kinderzimmer: stark gewölbt, 4:3, TV-Signal „Composite“.
 
 **Deutsche Texte:** Das Spiel selbst läuft immer mit der USA-Fassung. Wer es auch auf Deutsch (oder Französisch) hat, zieht diese Datei beim ersten Start oder später ins laufende Spiel. Die Texte sind sofort da, die Spielstände bleiben. Umschalten: **Esc → Sprache des Spiels**. Nur was als Bild gezeichnet ist, etwa auf dem Item-Bildschirm, bleibt englisch.
